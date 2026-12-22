@@ -65,8 +65,13 @@
     }
     if (errors.length) return { errors, warnings };
 
-    let name = "Rutina importada";
-    progSheet.forEach(r => { if (slug(r.campo) === "nombre" && str(r.valor)) name = str(r.valor); });
+    let name = "Rutina importada", minutes = 45, note = "";
+    progSheet.forEach(r => {
+      const k = slug(r.campo);
+      if (k === "nombre" && str(r.valor)) name = str(r.valor);
+      if (k.indexOf("duracion") === 0) { const m = num(r.valor); if (m > 0) minutes = m; }
+      if (k.indexOf("nota") === 0) note = str(r.valor);
+    });
 
     const photoKeys = window.PHOTO_KEYS || [];
     const phases = [], byCode = {};
@@ -79,7 +84,9 @@
       if (isNaN(days) || days < 0) errors.push(`Hoja Fases, fila ${r._row}: "Días" debe ser un número (0 = sin fin).`);
       if (isNaN(gap) || gap < 0) errors.push(`Hoja Fases, fila ${r._row}: "Horas tren superior" debe ser un número.`);
       const p = {
-        code, name: str(r.nombre) || code, days: days || 0, gap: gap || 0, elbow: bool(r["control-de-codo"]),
+        code, name: str(r.nombre) || code, days: days || 0, gap: gap || 0,
+        elbow: bool(r["control-de-molestia"] !== undefined ? r["control-de-molestia"] : r["control-de-codo"]),
+        zone: str(r["zona-a-vigilar"]), rir: str(r["rir-objetivo"]),
         desc: str(r.descripcion), criteria: str(r["criterio-para-avanzar"]), sessions: [], warmup: [], cooldown: []
       };
       phases.push(p); byCode[code] = p;
@@ -136,7 +143,7 @@
       }
       const item = {
         id: slug(exName), name: exName, type, sets: type === "37" ? 1 : sets, range, perLeg: bool(r["por-lado"]),
-        rest: isNaN(rest) ? 60 : rest, load: bool(r.mochila), img, muscles: str(r.musculos), tips: str(r.tecnica),
+        rest: isNaN(rest) ? 60 : rest, load: bool(r.peso !== undefined ? r.peso : r.mochila), img, muscles: str(r.musculos), tips: str(r.tecnica),
         easier: str(r["mas-facil"]), harder: str(r["mas-dificil"]), safety: str(r.precaucion)
       };
       const key = pc + "|" + sc + "|" + bl;
@@ -173,7 +180,7 @@
       });
     });
 
-    return { program: errors.length ? null : { name, phases }, errors, warnings };
+    return { program: errors.length ? null : { name, minutes, note, phases }, errors, warnings };
   }
 
   window.ProgramIO = { parseWorkbook, slug };

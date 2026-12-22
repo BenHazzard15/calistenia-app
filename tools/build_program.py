@@ -44,6 +44,9 @@ PHOTOS = {
     "arm_circles": "Círculos de brazos", "elbow_circles": "Rotación de hombros (manos en hombros)",
     "wrist_circles": "Círculos de muñeca", "hip_flexor": "Estiramiento flexor de cadera", "cat": "Gato-camello",
 }
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from newphotos import NEW as _NEW  # noqa: E402
+PHOTOS.update({k: v[1] for k, v in _NEW.items()})
 
 
 # ---------------------------------------------------------------- ejercicios base
@@ -299,13 +302,116 @@ COOL = [
     (["F3", "F4", "N"], "Dorsal colgado de la barra, 30 s", "scap_pull"),
 ]
 
-PROGRAM_NAME = "Recuperación de codo + Calistenia 45"
+REHAB = dict(name="Recuperación de codo + Calistenia 45", minutes=45,
+             note="Toma tu whey (30 g) con la creatina al terminar.",
+             phases=PHASES, warm=WARM, cool=COOL, codes=ALL)
+for _p in PHASES:
+    _p.setdefault("zone", "el codo" if _p["elbow"] else "")
+    _p.setdefault("rir", "")
+
+
+# ---------------------------------------------------------------- rutina de inicio (incluida en instalaciones nuevas)
+S = {}
+S["squat"] = ex("Sentadilla al aire", img="air_squat", muscles="Cuádriceps, glúteos",
+                tips="Pies al ancho de hombros, baja como sentándote en una silla, con el pecho arriba y los talones apoyados. Sube empujando el suelo.",
+                easier="Sentadilla a una silla: tócala y vuelve a subir.", harder="Bajada de 3 s o pausa de 2 s abajo.")
+S["inc_push"] = ex("Flexiones inclinadas", img="incline_pushup", muscles="Pecho, tríceps, hombro",
+                   tips="Manos en una mesa firme o en el respaldo de un sillón, cuerpo recto como tabla. Baja el pecho hasta el borde y sube.",
+                   easier="Superficie más alta, o manos en la pared.", harder="Superficie más baja.")
+S["bridge"] = ex("Puente de glúteo", img="glute_bridge", muscles="Glúteos, isquiotibiales",
+                 tips="Boca arriba, rodillas dobladas. Sube la cadera apretando los glúteos, pausa de 2 s arriba y baja lento.",
+                 easier="Menos rango.", harder="A una pierna.")
+S["superman"] = ex("Superman", img="superman", muscles="Espalda baja, glúteos, espalda alta",
+                   tips="Boca abajo, despega del suelo brazos y piernas a la vez, mirando al suelo. Pausa de 2 s arriba.",
+                   easier="Solo brazos o solo piernas.", harder="Pausa de 4 s arriba.")
+S["plank"] = ex("Plancha en antebrazos", typ="time", img="plank", muscles="Abdomen, core",
+                tips="Codos bajo los hombros, cuerpo recto de cabeza a talones. Aprieta glúteos y abdomen; no dejes caer la cadera.",
+                easier="Con las rodillas apoyadas.", harder="Levanta un pie a la vez.")
+S["lunge"] = ex("Zancadas sin peso", img="walking_lunge", muscles="Cuádriceps, glúteos", perLeg=True,
+                tips="Paso largo, baja hasta que ambas rodillas queden a 90° y la de atrás casi toque el suelo. Torso derecho.",
+                easier="Zancada atrás apoyándote en una pared.", harder="Bajada de 3 s o con una mochila puesta.")
+S["wallsit"] = ex("Sentadilla isométrica en pared", typ="time", muscles="Cuádriceps",
+                  tips="Espalda pegada a la pared y rodillas a 90°.", easier="Rodillas menos dobladas.", harder="Más tiempo.")
+S["deadbug"] = ex("Dead bug", img="deadbug", muscles="Core profundo", perLeg=True,
+                  tips="Boca arriba, zona lumbar pegada al suelo. Estira brazo y pierna contrarios exhalando. Reps por lado.",
+                  easier="Mueve solo las piernas.", harder="Pausa de 3 s estirado.")
+S["sideplank"] = ex("Plancha lateral", typ="time", img="side_plank", muscles="Oblicuos, glúteo medio", perLeg=True,
+                    tips="Codo bajo el hombro y cuerpo recto. Segundos por lado.", easier="Con la rodilla de abajo apoyada.", harder="Levanta la pierna de arriba.")
+S["bulg"] = ex("Sentadilla búlgara sin peso", img="bulgarian", muscles="Cuádriceps, glúteos", perLeg=True,
+               tips="Pie de atrás sobre una silla. Baja hasta casi tocar el suelo con la rodilla y sube empujando con el talón de adelante.",
+               easier="Zancada normal.", harder="Mochila puesta.", load=True)
+S["pushup"] = ex("Flexiones en suelo", img="pushup", muscles="Pecho, tríceps, hombro",
+                 tips="Cuerpo recto, codos a unos 45° del cuerpo. Baja el pecho casi al suelo y sube.",
+                 easier="Flexiones inclinadas.", harder="Pies en una silla.")
+S["slbridge"] = ex("Puente de glúteo a una pierna", img="sl_bridge", muscles="Glúteos, isquiotibiales", perLeg=True,
+                   tips="Una pierna estirada al aire, sube la cadera con la otra. Pausa de 2 s arriba.",
+                   easier="Con las dos piernas.", harder="Espalda alta en un sillón.")
+S["bicycle"] = ex("Abdominal bicicleta", img="bicycle_crunch", muscles="Abdomen, oblicuos",
+                  tips="Lleva el codo hacia la rodilla contraria, lento y sin tirar del cuello. Reps totales.",
+                  easier="Sin despegar los hombros.", harder="Más lento.")
+S["slrdl"] = ex("Peso muerto a una pierna sin peso", img="sl_rdl", muscles="Isquiotibiales, glúteos", perLeg=True,
+                tips="De pie en una pierna, lleva la cadera atrás e inclina el tronco con la espalda recta hasta sentir el estiramiento.",
+                easier="Apoya una mano en la pared.", harder="Mochila en la mano contraria.", load=True)
+S["revcrunch"] = ex("Crunch inverso", img="reverse_crunch", muscles="Abdomen",
+                    tips="Lleva las rodillas al pecho y despega la cadera del suelo enrollando la columna.", easier="Rango más corto.", harder="Pausa de 2 s arriba.")
+S["widepush"] = ex("Flexiones con manos abiertas", img="wide_pushup", muscles="Pecho, hombro",
+                   tips="Manos más anchas que los hombros, cuerpo recto.", easier="Inclinadas en una mesa.", harder="Bajada de 3 s.")
+
+
+def st(key, sets, lo, hi, rest, **over):
+    d = copy.deepcopy(S[key]); d.update(over); d.update(sets=sets, range=[lo, hi], rest=rest)
+    return d
+
+
+START_PHASES = [
+    dict(code="F1", name="Fase 1 · Adaptación", days=14, gap=0, elbow=False, zone="", rir="2–3",
+         desc="Aprende la técnica de los movimientos básicos con poco volumen. Entrena 3 días por semana, en días no seguidos.",
+         criteria="Completar al menos 5 sesiones con buena técnica y llegar al tope de repeticiones en la mayoría de los ejercicios.",
+         sessions=[
+             session("F1-A", "Cuerpo completo A", ["Lun", "Vie"], True, "Sentadilla, flexiones inclinadas, puente y core",
+                     block("Superserie 1", st("squat", 3, 10, 15, 60), st("inc_push", 3, 8, 12, 60)),
+                     block("Superserie 2", st("bridge", 3, 12, 15, 45), st("superman", 3, 10, 12, 45)),
+                     block("Core", st("plank", 2, 20, 30, 45))),
+             session("F1-B", "Cuerpo completo B", ["Mié"], True, "Zancadas, flexiones inclinadas, isométrico y core",
+                     block("Superserie 1", st("lunge", 3, 8, 10, 60), st("inc_push", 3, 8, 12, 60)),
+                     block("Superserie 2", st("wallsit", 3, 20, 40, 45), st("deadbug", 3, 8, 10, 45)),
+                     block("Core", st("sideplank", 2, 15, 25, 45))),
+         ]),
+    dict(code="F2", name="Fase 2 · Progresión", days=0, gap=0, elbow=False, zone="", rir="1–2",
+         desc="Variantes más difíciles y un poco más de volumen. Sube la dificultad de cada ejercicio cuando llegues al tope de repeticiones.",
+         criteria="",
+         sessions=[
+             session("F2-A", "Cuerpo completo A", ["Lun", "Vie"], True, "Búlgara, flexiones, puente a una pierna y core",
+                     block("Superserie 1", st("bulg", 3, 8, 12, 75), st("pushup", 3, 6, 12, 75)),
+                     block("Superserie 2", st("slbridge", 3, 10, 15, 60), st("superman", 3, 12, 15, 60)),
+                     block("Superserie 3", st("plank", 3, 30, 45, 45), st("bicycle", 3, 12, 20, 45))),
+             session("F2-B", "Cuerpo completo B", ["Mié"], True, "Zancadas, flexiones abiertas, peso muerto a una pierna y core",
+                     block("Superserie 1", st("lunge", 3, 10, 12, 75), st("widepush", 3, 6, 12, 75)),
+                     block("Superserie 2", st("slrdl", 3, 8, 12, 60), st("deadbug", 3, 8, 12, 60)),
+                     block("Superserie 3", st("sideplank", 3, 20, 30, 45), st("revcrunch", 3, 10, 15, 45))),
+         ]),
+]
+_SA = ["F1", "F2"]
+STARTER = dict(name="Rutina de inicio · sin implementos", minutes=40,
+               note="Hidrátate y come algo con proteína en las próximas horas.",
+               phases=START_PHASES, codes=_SA,
+               warm=[(_SA, "Saltos de estrella suaves o trote en el lugar", 60, "jumping_jack"),
+                     (_SA, "Sentadillas al aire lentas", 60, "air_squat"),
+                     (_SA, "Círculos de brazos (10 adelante, 10 atrás)", 30, "arm_circles"),
+                     (_SA, "Círculos de muñeca", 30, "wrist_circles"),
+                     (_SA, "Balanceos de pierna adelante-atrás y laterales × 10 por lado", 60, None),
+                     (_SA, "Puentes de glúteo con pausa × 10", 30, "glute_bridge"),
+                     (_SA, "Gato-camello × 8", 30, "cat")],
+               cool=[(_SA, "Flexor de cadera en zancada, 30 s por lado", "hip_flexor"),
+                     (_SA, "Isquiotibiales: pierna estirada hacia arriba, 30 s por lado", "hamstring_stretch"),
+                     (_SA, "Postura del niño, 30 s", "childs_pose")])
 
 
 # ---------------------------------------------------------------- normalizar (mismo resultado que el lector de la app)
-def normalize():
+def normalize(prog):
+    ALLC = prog["codes"]
     phases = []
-    for p in PHASES:
+    for p in prog["phases"]:
         sess = []
         for s in p["sessions"]:
             blocks = []
@@ -323,10 +429,11 @@ def normalize():
             sess.append(dict(code=s["code"], name=s["name"], weekdays=s["weekdays"], upper=s["upper"],
                              focus=s["focus"], blocks=blocks))
         phases.append(dict(code=p["code"], name=p["name"], days=p["days"], gap=p["gap"], elbow=p["elbow"],
+                           zone=p.get("zone", ""), rir=p.get("rir", ""),
                            desc=p["desc"], criteria=p["criteria"], sessions=sess,
-                           warmup=[dict(name=n, dur=sec, img=img) for f, n, sec, img in WARM if p["code"] in f],
-                           cooldown=[dict(name=n, img=img) for f, n, img in COOL if p["code"] in f]))
-    return dict(name=PROGRAM_NAME, phases=phases)
+                           warmup=[dict(name=n, dur=sec, img=img) for f, n, sec, img in prog["warm"] if p["code"] in f],
+                           cooldown=[dict(name=n, img=img) for f, n, img in prog["cool"] if p["code"] in f]))
+    return dict(name=prog["name"], minutes=prog["minutes"], note=prog["note"], phases=phases)
 
 
 # ---------------------------------------------------------------- Excel
@@ -356,7 +463,8 @@ def yn(b):
     return "sí" if b else "no"
 
 
-def write_xlsx(path):
+def write_xlsx(prog, path):
+    PH, ALLC = prog["phases"], prog["codes"]
     wb = Workbook()
     ws = wb.active
     ws.title = "Leeme"
@@ -366,18 +474,20 @@ def write_xlsx(path):
         ("Cómo cargarla: en la app ve a Ajustes → Cargar rutina desde Excel y elige este archivo.", False),
         ("Puedes editar cualquier hoja. Respeta los nombres de las hojas y de las columnas (la fila 1).", False),
         ("", False),
-        ("Hoja Programa: el nombre de la rutina.", False),
+        ("Hoja Programa: nombre de la rutina, duración objetivo de cada sesión en minutos y una nota que se muestra al terminar.", False),
         ("Hoja Fases: una fila por fase, en el orden en que se hacen. Días = duración mínima (0 = sin fin). "
          "Horas tren superior = horas mínimas entre sesiones de tren superior (0 = sin límite). "
-         "Control de codo = sí para que la app pregunte por la molestia antes y después de entrenar.", False),
+         "Control de molestia = sí para que la app pregunte por la molestia (0–10) antes y después de entrenar. "
+         "Zona a vigilar = la zona lesionada con artículo, por ejemplo \"el codo\" o \"la rodilla derecha\". "
+         "RIR objetivo = repeticiones en reserva al terminar cada serie, por ejemplo 2–3.", False),
         ("Hoja Sesiones: los entrenamientos de cada fase. Días de la semana sugeridos: Lun, Mar, Mié, Jue, Vie, Sáb, Dom.", False),
         ("Hoja Ejercicios: una fila por ejercicio. Las filas seguidas con la misma Fase, Sesión y Bloque forman una superserie "
          "(se alternan ronda a ronda). Un bloque con un solo ejercicio son series normales.", False),
         ("   Tipo: reps, tiempo (segundos) o 3-7 (bloque final de 3-4-5-6-7 repeticiones con 15 s de pausa).", False),
-        ("   Descanso (s): descanso después de ese ejercicio. Mochila = sí para anotar el peso. Foto: una clave de la hoja Fotos (o vacío).", False),
+        ("   Descanso (s): descanso después de ese ejercicio. Peso = sí para anotar los kg usados (mochila, mancuernas, etc.). Foto: una clave de la hoja Fotos (o vacío).", False),
         ("Hoja Calentamiento: Momento = Calentamiento o Vuelta a la calma. Fases = códigos separados por coma (vacío = todas).", False),
         ("", False),
-        ("Tu registro no se borra al cargar una rutina nueva: el historial de cada ejercicio se guarda por su nombre.", False),
+        ("El registro no se borra al cargar una rutina nueva: el historial de cada ejercicio se guarda por su nombre.", False),
     ]
     for t, b in lines:
         ws.append([t])
@@ -385,34 +495,36 @@ def write_xlsx(path):
         ws.cell(ws.max_row, 1).alignment = Alignment(wrap_text=True, vertical="top")
     ws.column_dimensions["A"].width = 120
 
-    sheet(wb, "Programa", ["Campo", "Valor"], [["Nombre", PROGRAM_NAME]], [16, 60])
+    sheet(wb, "Programa", ["Campo", "Valor"],
+          [["Nombre", prog["name"]], ["Duración (min)", prog["minutes"]], ["Nota al terminar", prog["note"]]], [18, 70])
 
-    sheet(wb, "Fases", ["Fase", "Nombre", "Días", "Horas tren superior", "Control de codo", "Descripción", "Criterio para avanzar"],
-          [[p["code"], p["name"], p["days"], p["gap"], yn(p["elbow"]), p["desc"], p["criteria"]] for p in PHASES],
-          [8, 34, 8, 12, 10, 60, 50])
+    sheet(wb, "Fases", ["Fase", "Nombre", "Días", "Horas tren superior", "Control de molestia", "Zona a vigilar", "RIR objetivo",
+                        "Descripción", "Criterio para avanzar"],
+          [[p["code"], p["name"], p["days"], p["gap"], yn(p["elbow"]), p.get("zone", ""), p.get("rir", ""), p["desc"], p["criteria"]] for p in PH],
+          [8, 34, 8, 12, 12, 16, 10, 60, 50])
 
     rows = []
-    for p in PHASES:
+    for p in PH:
         for s in p["sessions"]:
             rows.append([p["code"], s["code"], s["name"], ", ".join(INV[d] for d in s["weekdays"]), yn(s["upper"]), s["focus"]])
     sheet(wb, "Sesiones", ["Fase", "Sesión", "Nombre", "Días de la semana", "Tren superior", "Enfoque"], rows, [8, 10, 26, 16, 12, 60])
 
     rows = []
-    for p in PHASES:
+    for p in PH:
         for s in p["sessions"]:
             for b in s["blocks"]:
                 for d in b["items"]:
                     is37 = d["type"] == "37"
                     rows.append([p["code"], s["code"], b["label"], d["name"],
-                                 "3-7" if is37 else d["type"],
+                                 "3-7" if is37 else d["type"].replace("time", "tiempo"),
                                  None if is37 else d["sets"], None if is37 else d["range"][0], None if is37 else d["range"][1],
                                  yn(d["perLeg"]), d["rest"], yn(d["load"]), d["img"] or "",
                                  d["muscles"], d["tips"], d["easier"], d["harder"], d["safety"]])
     wsx = sheet(wb, "Ejercicios",
                 ["Fase", "Sesión", "Bloque", "Ejercicio", "Tipo", "Series", "Mín", "Máx", "Por lado", "Descanso (s)",
-                 "Mochila", "Foto", "Músculos", "Técnica", "Más fácil", "Más difícil", "Precaución"],
-                rows, [7, 9, 14, 34, 8, 7, 6, 6, 8, 10, 8, 14, 26, 60, 34, 34, 40])
-    n = len(rows) + 200
+                 "Peso", "Foto", "Músculos", "Técnica", "Más fácil", "Más difícil", "Precaución"],
+                rows, [7, 9, 14, 34, 8, 7, 6, 6, 8, 10, 8, 16, 26, 60, 34, 34, 40])
+    n = len(rows) + 300
     for col, opts in (("E", '"reps,tiempo,3-7"'), ("I", '"sí,no"'), ("K", '"sí,no"')):
         dv = DataValidation(type="list", formula1=opts, allow_blank=True)
         wsx.add_data_validation(dv)
@@ -421,22 +533,27 @@ def write_xlsx(path):
     wsx.add_data_validation(dv)
     dv.add(f"L2:L{n}")
 
-    rows = [["Calentamiento", ", ".join(f) if f != ALL else "", nme, sec, img or ""] for f, nme, sec, img in WARM]
-    rows += [["Vuelta a la calma", ", ".join(f) if f != ALL else "", nme, None, img or ""] for f, nme, img in COOL]
+    rows = [["Calentamiento", ", ".join(f) if f != ALLC else "", nme, sec, img or ""] for f, nme, sec, img in prog["warm"]]
+    rows += [["Vuelta a la calma", ", ".join(f) if f != ALLC else "", nme, None, img or ""] for f, nme, img in prog["cool"]]
     sheet(wb, "Calentamiento", ["Momento", "Fases", "Ejercicio", "Duración (s)", "Foto"], rows, [18, 22, 70, 12, 16])
 
-    sheet(wb, "Fotos", ["Clave", "Qué muestra"], [[k, v] for k, v in PHOTOS.items()], [18, 44])
+    sheet(wb, "Fotos", ["Clave", "Qué muestra"], [[k, v] for k, v in PHOTOS.items()], [20, 50])
     wb.save(path)
 
 
 if __name__ == "__main__":
-    prog = normalize()
+    rehab, start = normalize(REHAB), normalize(STARTER)
     with open(os.path.join(ROOT, "www", "default-program.js"), "w", encoding="utf-8") as f:
-        f.write("// Rutina incluida en la app. Generada con tools/build_program.py\n")
-        f.write("window.DEFAULT_PROGRAM = " + json.dumps(prog, ensure_ascii=False, indent=1) + ";\n")
+        f.write("// Rutina de inicio incluida en la app (instalaciones nuevas). Generada con tools/build_program.py\n")
+        f.write("window.DEFAULT_PROGRAM = " + json.dumps(start, ensure_ascii=False, indent=1) + ";\n")
         f.write("window.PHOTO_KEYS = " + json.dumps(sorted(PHOTOS), ensure_ascii=False) + ";\n")
-    with open(os.path.join(ROOT, "tools", "default-program.json"), "w", encoding="utf-8") as f:
-        json.dump(prog, f, ensure_ascii=False, indent=1)
-    if len(sys.argv) > 1:
-        write_xlsx(sys.argv[1])
-    print("fases", len(prog["phases"]), "sesiones", sum(len(p["sessions"]) for p in prog["phases"]))
+    with open(os.path.join(ROOT, "www", "rehab-program.js"), "w", encoding="utf-8") as f:
+        f.write("// Rutina de recuperación de codo (la que venía incluida hasta la versión 1.2).\n")
+        f.write("window.REHAB_PROGRAM = " + json.dumps(rehab, ensure_ascii=False, indent=1) + ";\n")
+    for nm, pr in (("default-program.json", start), ("rehab-program.json", rehab)):
+        with open(os.path.join(ROOT, "tools", nm), "w", encoding="utf-8") as f:
+            json.dump(pr, f, ensure_ascii=False, indent=1)
+    if len(sys.argv) > 2:
+        write_xlsx(STARTER, sys.argv[1])
+        write_xlsx(REHAB, sys.argv[2])
+    print("inicio:", len(start["phases"]), "fases ·", "recuperación:", len(rehab["phases"]), "fases · fotos", len(PHOTOS))

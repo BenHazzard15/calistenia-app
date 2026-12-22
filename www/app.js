@@ -1,8 +1,8 @@
-/* Calistenia 45 — rutina por fases, control de codo, registro de series e importación desde Excel. */
+/* Calistenia 45 — rutina por fases, control de molestia, registro de series e importación desde Excel. */
 (function () {
   "use strict";
 
-  const APP_VERSION = "1.2";
+  const APP_VERSION = "1.3";
   const KEY = "cal45_v1";
   const slug = window.ProgramIO.slug;
 
@@ -43,6 +43,7 @@
     }));
     Object.keys(old.loads || {}).forEach(k => { s.loads[conv(k)] = old.loads[k]; });
     s.notice = "migrated";
+    if (window.REHAB_PROGRAM) s.program = JSON.parse(JSON.stringify(window.REHAB_PROGRAM));
     return s;
   }
   function load() {
@@ -53,10 +54,13 @@
         if (!d.v || d.v < 2) return migrate(d);
         const s = Object.assign(fresh(), d);
         s.settings = Object.assign(fresh().settings, d.settings || {});
+        // Hasta la v1.2 la rutina incluida era la de recuperación de codo: quien la usaba la mantiene.
+        if (!s.program && !s.v13 && window.REHAB_PROGRAM) s.program = JSON.parse(JSON.stringify(window.REHAB_PROGRAM));
+        s.v13 = true;
         return s;
       }
     } catch (e) {}
-    const s = fresh(); s.notice = "new"; return s;
+    const s = fresh(); s.notice = "new"; s.v13 = true; return s;
   }
   let S = load();
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast("No se pudo guardar en el teléfono"); } }
@@ -152,6 +156,8 @@
   }
 
   // ---------- Fases ----------
+  const zoneOf = ph => (ph && ph.zone) || "la zona con molestia";
+  const zoneCap = z => z.charAt(0).toUpperCase() + z.slice(1);
   function phaseDay() { return daysSince(S.phase.start) + 1; }
   function rehabDay() { return daysSince(S.phase.rehabStart || S.phase.start) + 1; }
   function phaseSessions() {
@@ -165,8 +171,8 @@
     if (ph.sessions.some(s => s.upper) && !list.some(s => s.upper)) reasons.push("Falta al menos una sesión de tren superior en esta fase.");
     if (ph.elbow) {
       const bad = list.filter(s => (s.elbowPre != null && s.elbowPre > 2) || (s.elbowPost != null && s.elbowPost > 2));
-      if (bad.length) reasons.push(`En ${bad.length} sesión(es) la molestia del codo pasó de 2/10.`);
-      if (list.some(s => s.elbowFeel === "peor")) reasons.push("El codo amaneció peor después de alguna sesión.");
+      if (bad.length) reasons.push(`En ${bad.length} sesión(es) la molestia en ${zoneOf(ph)} pasó de 2/10.`);
+      if (list.some(s => s.elbowFeel === "peor")) reasons.push(`${zoneCap(zoneOf(ph))} amaneció peor después de alguna sesión.`);
     }
     return { ok: reasons.length === 0, reasons, n: list.length };
   }
@@ -273,10 +279,14 @@
     // Banner de primera vez
     let notice = "";
     if (S.notice) {
-      notice = `<div class="card notice"><b>${S.notice === "migrated" ? "Rutina de recuperación activada" : "Bienvenido"}</b>
+      notice = S.notice === "migrated" ? `<div class="card notice"><b>Rutina de recuperación activada</b>
         <p class="small" style="margin:6px 0 0">Empiezas en la ${esc(phs[0].name)} con el Día 1 de la recuperación = hoy (${fmtYmd(S.phase.rehabStart)}).
-        ${S.notice === "migrated" ? "Tu registro anterior se mantiene." : ""} Puedes cambiar la fecha o la fase en Ajustes.</p>
-        <button class="btn sm mt8" id="okNotice">Entendido</button></div>`;
+        Tu registro anterior se mantiene. Puedes cambiar la fecha o la fase en Ajustes.</p>
+        <button class="btn sm mt8" id="okNotice">Entendido</button></div>`
+      : `<div class="card notice"><b>Bienvenido a Calistenia 45</b>
+        <p class="small" style="margin:6px 0 0">Esta es una rutina de ejemplo sin implementos. Si tienes tu propia rutina en Excel, cárgala ahora y la app se arma sola.</p>
+        <div class="row mt8" style="flex-wrap:wrap"><button class="btn sm primary" id="goImport">Cargar mi rutina (Excel)</button>
+        <button class="btn sm" id="okNotice">Usar la de ejemplo</button></div></div>`;
     }
 
     // Tarjeta de fase
@@ -300,14 +310,14 @@
       <p class="small muted" style="margin:6px 0 0">${esc(ph.desc)}</p>
       ${cycleInfo}
       ${ph.criteria ? `<details class="mt8"><summary>Criterio para avanzar</summary><div class="small">${esc(ph.criteria)}</div></details>` : ""}
-      ${ph.elbow && lastElbow ? `<div class="small mt8"><span class="muted">Codo, última sesión:</span> ${lastElbow.elbowPre != null ? `antes ${lastElbow.elbowPre}/10` : ""}${lastElbow.elbowPost != null ? ` · durante ${lastElbow.elbowPost}/10` : ""}${lastElbow.elbowFeel ? ` · amaneció ${lastElbow.elbowFeel}` : ""}</div>` : ""}
+      ${ph.elbow && lastElbow ? `<div class="small mt8"><span class="muted">${esc(zoneCap(zoneOf(ph)))}, última sesión:</span> ${lastElbow.elbowPre != null ? `antes ${lastElbow.elbowPre}/10` : ""}${lastElbow.elbowPost != null ? ` · durante ${lastElbow.elbowPost}/10` : ""}${lastElbow.elbowFeel ? ` · amaneció ${lastElbow.elbowFeel}` : ""}</div>` : ""}
       ${complete && next ? `<div class="hint ${ev.ok ? "" : "warn"} mt12">
           ${ev.ok ? `<b>Cumpliste los ${ph.days} días y el criterio.</b> Puedes pasar a la ${esc(next.name)}.` :
           `<b>Cumpliste los ${ph.days} días, pero aún no el criterio:</b><br>${ev.reasons.map(esc).join("<br>")}<br>Lo recomendable es repetir la fase.`}
           <div class="row mt8" style="flex-wrap:wrap">
             <button class="btn sm ${ev.ok ? "primary" : ""}" id="nextPhase">Pasar a ${esc(next.code)}</button>
             <button class="btn sm ${ev.ok ? "" : "primary"}" id="repeatPhase">Repetir la fase</button></div></div>` : ""}
-      ${ph.elbow && prev ? `<button class="btn ghost mt8" id="backPhase" style="padding:6px;font-size:12.5px;color:var(--muted)">¿El codo empeoró? Volver a la ${esc(prev.code)}</button>` : ""}
+      ${ph.elbow && prev ? `<button class="btn ghost mt8" id="backPhase" style="padding:6px;font-size:12.5px;color:var(--muted)">¿Empeoró ${esc(zoneOf(ph))}? Volver a la ${esc(prev.code)}</button>` : ""}
     </div>`;
 
     $app.innerHTML = `<div class="wrap">
@@ -329,6 +339,8 @@
     $app.querySelectorAll("[data-pick]").forEach(b => b.onclick = () => { pickedSession = b.dataset.pick; renderHome(); });
     document.getElementById("start").onclick = () => beginSession(sess);
     const on = document.getElementById("okNotice"); if (on) on.onclick = () => { S.notice = null; save(); renderHome(); };
+    const gi = document.getElementById("goImport");
+    if (gi) gi.onclick = () => { S.notice = null; save(); tab = "settings"; render(); const f = document.getElementById("file"); if (f) f.click(); };
     const np = document.getElementById("nextPhase");
     if (np) np.onclick = () => {
       if (!ev.ok && !confirm("Aún no cumples el criterio para avanzar. ¿Pasar de fase igual?")) return;
@@ -351,7 +363,7 @@
     };
   }
 
-  // ---------- Control del codo antes de entrenar ----------
+  // ---------- Control de molestia antes de entrenar ----------
   function beginSession(sess) {
     unlockAudio();
     if (phase().elbow) { precheck = { code: sess.code, pain: null, feel: null }; render(); window.scrollTo(0, 0); }
@@ -369,7 +381,7 @@
     let advice = "";
     if (pc.pain != null) {
       if (pc.pain >= 4 || pc.feel === "peor") {
-        advice = `<div class="hint warn mt12"><b>Hoy no cargues el codo.</b> ${sess.upper && alt ? `Haz la sesión "${esc(alt.name)}" en su lugar.` : "Haz la sesión con cuidado y para si la molestia sube."}
+        advice = `<div class="hint warn mt12"><b>Hoy no cargues ${esc(zoneOf(phase()))}.</b> ${sess.upper && alt ? `Haz la sesión "${esc(alt.name)}" en su lugar.` : "Haz la sesión con cuidado y para si la molestia sube."}
           Si se repite, vuelve a la fase anterior desde la pantalla de inicio. Si la molestia no baja en unos días, consulta a un kinesiólogo.</div>`;
       } else if (pc.pain === 3) {
         advice = `<div class="hint warn mt12">Molestia moderada: entrena, pero en el tren superior baja la intensidad y para si pasa de 3/10.</div>`;
@@ -381,10 +393,10 @@
     const suggestAlt = sess.upper && alt && pc.pain != null && (pc.pain >= 3 || pc.feel === "peor");
     $app.innerHTML = `<div class="wrap">
       <div class="row"><button class="btn sm" id="cancel">← Volver</button></div>
-      <h1 class="mt16">¿Cómo está el codo?</h1>
+      <h1 class="mt16">¿Cómo está ${esc(zoneOf(phase()))}?</h1>
       <p class="small muted">Antes de "${esc(sess.name)}". 0 = nada, 10 = dolor máximo.</p>
-      <div class="card"><b>Molestia en el pliegue del codo ahora</b>${painGrid("pain", pc.pain)}</div>
-      ${hadPrev ? `<div class="card"><b>Después de la sesión anterior, el codo amaneció…</b>
+      <div class="card"><b>Molestia en ${esc(zoneOf(phase()))} ahora</b>${painGrid("pain", pc.pain)}</div>
+      ${hadPrev ? `<div class="card"><b>Después de la sesión anterior, ${esc(zoneOf(phase()))} amaneció…</b>
         <div class="seg mt8" style="grid-template-columns:repeat(3,1fr)">${["mejor", "igual", "peor"].map(f => `<button data-feel="${f}" class="${pc.feel === f ? "on" : ""}">${f[0].toUpperCase() + f.slice(1)}</button>`).join("")}</div></div>` : ""}
       ${advice}
     </div>
@@ -407,7 +419,7 @@
     S.active = {
       phase: ph.code, phaseName: ph.name, session: sess.code, sessionName: sess.name, upper: !!sess.upper, elbowPhase: !!ph.elbow,
       start: Date.now(), deload, steps: buildSteps(sess, deload), i: 0, sets: [], finisher: null, warm: [], rest: null,
-      warmup: ph.warmup || [], cooldown: ph.cooldown || [],
+      warmup: ph.warmup || [], cooldown: ph.cooldown || [], zone: ph.elbow ? zoneOf(ph) : "", rir: ph.rir || "",
       elbowPre: elbow.elbowPre == null ? null : elbow.elbowPre, elbowFeel: elbow.elbowFeel || null, elbowPost: null
     };
     pickedSession = null;
@@ -485,8 +497,9 @@
   function effortTxt(st) {
     const a = A();
     if (a.elbowPhase && st.item.type === "time") return ["Suave", "2–3 de 10"];
-    if (a.elbowPhase) return ["RIR 2–3", "sin llegar al fallo"];
     if (a.deload) return ["RIR 3–4", "descarga"];
+    if (a.rir) return ["RIR " + a.rir, "reps en reserva"];
+    if (a.elbowPhase) return ["RIR 2–3", "sin llegar al fallo"];
     return ["RIR 1–2", st.round === st.rounds ? "última: puede 0" : "1–2 en reserva"];
   }
 
@@ -514,7 +527,7 @@
       </div>
       ${up ? `<div class="hint mt12">▲ La vez pasada llegaste al tope en todas las series.${it.harder ? " Más difícil: " + esc(it.harder) : ""}</div>` : ""}
       ${prev || todaySets.length ? `<div class="card mt12 small">${prev ? `<span class="muted">La vez pasada · </span><b>${esc(prev)}</b>` : ""}${todaySets.length ? `${prev ? "<br>" : ""}<span class="muted">Hoy · </span><b>${todaySets.join(", ")}</b>` : ""}</div>` : ""}
-      ${it.load ? `<div class="card mt12 row between"><div><b style="font-size:14px">Peso en la mochila</b><div class="small muted">Se guarda para la próxima vez</div></div>
+      ${it.load ? `<div class="card mt12 row between"><div><b style="font-size:14px">Peso usado</b><div class="small muted">Se guarda para la próxima vez</div></div>
         <div class="kg"><button data-kg="-1">−</button><span id="kgv">${kg} kg</span><button data-kg="1">+</button></div></div>` : ""}
       ${it.type === "time" ? `<div class="card mt12" style="text-align:center"><div class="tiny muted">Cronómetro · objetivo ${it.range[0]}–${it.range[1]} s</div>
         <div id="hold" style="font-size:52px;font-weight:900;font-variant-numeric:tabular-nums">0</div>
@@ -691,11 +704,11 @@
       <h2 class="mt16">Vuelta a la calma · 2 min</h2>
       <p class="small muted">Respira lento por la nariz. Los estiramientos son suaves y sin dolor.</p>
       ${a.cooldown.map(c => `<div class="wu">${c.img ? `<img src="${img(c.img, 1)}" alt="">` : `<div class="ph"></div>`}<b class="grow" style="font-size:14px">${esc(c.name)}</b></div>`).join("")}
-      ${needPain ? `<div class="card mt16"><b>Molestia máxima en el codo durante la sesión</b><div class="small muted">0 = nada, 10 = dolor máximo</div>${painGrid("post", a.elbowPost)}
-        ${a.elbowPost != null && a.elbowPost >= 3 ? `<div class="hint warn mt8">Pasó de 2/10. Si mañana el codo amanece peor, la app te va a recomendar volver a la fase anterior.</div>` : ""}</div>` : ""}
-      <div class="hint mt16">Toma tu whey (30 g) con la creatina al terminar.</div>
+      ${needPain ? `<div class="card mt16"><b>Molestia máxima en ${esc(a.zone || "la zona con molestia")} durante la sesión</b><div class="small muted">0 = nada, 10 = dolor máximo</div>${painGrid("post", a.elbowPost)}
+        ${a.elbowPost != null && a.elbowPost >= 3 ? `<div class="hint warn mt8">Pasó de 2/10. Si mañana ${esc(a.zone || "la zona")} amanece peor, la app te va a recomendar volver a la fase anterior.</div>` : ""}</div>` : ""}
+      ${P().note ? `<div class="hint mt16">${esc(P().note)}</div>` : ""}
     </div>
-    <div class="bottom"><div class="inner"><button class="btn primary" id="next" ${needPain && a.elbowPost == null ? "disabled" : ""}>${needPain && a.elbowPost == null ? "Indica la molestia del codo para terminar" : "Terminar entrenamiento ✓"}</button></div></div>`;
+    <div class="bottom"><div class="inner"><button class="btn primary" id="next" ${needPain && a.elbowPost == null ? "disabled" : ""}>${needPain && a.elbowPost == null ? "Indica la molestia para terminar" : "Terminar entrenamiento ✓"}</button></div></div>`;
     bindHeader();
     $app.querySelectorAll("[data-post]").forEach(b => b.onclick = () => { a.elbowPost = +b.dataset.post; save(); renderCooldown(); });
     document.getElementById("next").onclick = () => { if (needPain && a.elbowPost == null) return; finishSession(false); };
@@ -712,7 +725,7 @@
       saved = {
         date: new Date(a.start).toISOString(), phase: a.phase, phaseName: a.phaseName, session: a.session, sessionName: a.sessionName,
         upper: a.upper, dur, deload: a.deload, early: !!early, sets: a.sets, finisher: a.finisher,
-        elbowPre: a.elbowPre, elbowFeel: a.elbowFeel, elbowPost: a.elbowPost
+        elbowPre: a.elbowPre, elbowFeel: a.elbowFeel, elbowPost: a.elbowPost, zone: a.zone || ""
       };
       S.sessions.push(saved);
       const ph = P().phases.find(p => p.code === a.phase);
@@ -734,13 +747,13 @@
     $app.innerHTML = `<div class="wrap">
       <div class="tiny muted mt16">Sesión guardada</div>
       <h1 class="mt8">¡${esc(s.sessionName)} listo!</h1>
-      <p class="muted">${fmtTime(s.dur)} de entrenamiento · ${s.sets.length} series registradas${s.elbowPost != null ? ` · codo ${s.elbowPost}/10` : ""}</p>
+      <p class="muted">${fmtTime(s.dur)} de entrenamiento · ${s.sets.length} series registradas${s.elbowPost != null ? ` · molestia ${s.elbowPost}/10` : ""}</p>
       ${ups.length ? `<div class="hint">▲ Para la próxima, sube la dificultad en: <b>${ups.map(id => esc(nameOf(id, byEx[id]))).join(", ")}</b></div>` : ""}
       <div class="card mt12"><table class="tbl">${Object.keys(byEx).map(id => {
         const sets = byEx[id];
         return `<tr><td><b>${esc(nameOf(id, sets))}</b><div class="small muted">${rangeOf(id)}${sets[0].kg ? " · " + sets[0].kg + " kg" : ""}</div></td><td class="hist-set">${sets.map(x => x.val).join(" · ")}</td></tr>`;
       }).join("")}${s.finisher ? `<tr><td><b>3/7 · ${esc(s.finisher.name || nameOf(s.finisher.ex))}</b></td><td>${s.finisher.done.join("-")}</td></tr>` : ""}</table></div>
-      <div class="card mt12 small"><b>Ahora:</b> ducha y al trabajo. Próximo entrenamiento sugerido: ${esc(nextS.name)}.</div>
+      <div class="card mt12 small">Próximo entrenamiento sugerido: <b>${esc(nextS.name)}</b>.</div>
     </div>
     <div class="bottom"><div class="inner"><button class="btn primary" id="close">Cerrar</button></div></div>`;
     document.getElementById("close").onclick = () => { tab = "home"; render(); };
@@ -764,12 +777,12 @@
     $app.innerHTML = `<div class="wrap">
       <div class="tiny muted">Registro</div><h1 class="mt8">Tu progreso</h1>
       <div class="card mt16">
-        <h3>Resumen para enviarle a Claude</h3>
+        <h3>Resumen para tu IA o entrenador</h3>
         <p class="small muted">Copia el resumen y pégalo en el chat cada semana para ajustar la rutina.</p>
         <div class="seg" style="grid-template-columns:repeat(3,1fr)">${[[7, "7 días"], [14, "14 días"], [0, "Todo"]].map(([v, l]) => `<button data-range="${v}" class="${histRange === v ? "on" : ""}">${l}</button>`).join("")}</div>
         <button class="btn primary mt12" id="copy">Copiar resumen</button>
       </div>
-      ${elbowHist.length ? `<div class="card"><h3>Molestia del codo</h3><p class="small muted">Durante cada sesión (0–10). La línea punteada marca el límite de 2/10.</p>
+      ${elbowHist.length ? `<div class="card"><h3>Molestia en ${esc(zoneOf(phase()))}</h3><p class="small muted">Durante cada sesión (0–10). La línea punteada marca el límite de 2/10.</p>
         ${elbowChart(elbowHist)}</div>` : ""}
       <div class="card"><h3>Progreso por ejercicio</h3>
         <p class="small muted">Últimas 4 sesiones · ▲ = listo para subir dificultad · la línea muestra el total de reps por sesión.</p>
@@ -779,7 +792,7 @@
     </div>${tabsHtml()}`;
     bindTabs();
     $app.querySelectorAll("[data-range]").forEach(b => b.onclick = () => { histRange = +b.dataset.range; renderHistory(); });
-    document.getElementById("copy").onclick = () => copyText(weeklyReport(histRange), "Resumen copiado. Pégalo en el chat con Claude.");
+    document.getElementById("copy").onclick = () => copyText(weeklyReport(histRange), "Resumen copiado. Pégalo en el chat con tu IA.");
   }
   function elbowChart(list) {
     const w = 300, h = 90, pad = 14, n = list.length;
@@ -795,7 +808,7 @@
   }
   function elbowLine(s) {
     if (s.elbowPre == null && s.elbowPost == null) return "";
-    return `Codo: antes ${s.elbowPre != null ? s.elbowPre + "/10" : "-"}${s.elbowFeel ? ` (amaneció ${s.elbowFeel})` : ""}, durante ${s.elbowPost != null ? s.elbowPost + "/10" : "-"}`;
+    return `Molestia en ${s.zone || "el codo"}: antes ${s.elbowPre != null ? s.elbowPre + "/10" : "-"}${s.elbowFeel ? ` (amaneció ${s.elbowFeel})` : ""}, durante ${s.elbowPost != null ? s.elbowPost + "/10" : "-"}`;
   }
   function sessionCard(s) {
     const byEx = groupSets(s.sets);
@@ -818,7 +831,7 @@
     let t = `REGISTRO CALISTENIA 45 · ${P().name}\nFase actual: ${ph.name} (día ${phaseDay()}${ph.days ? " de " + ph.days : ""})${ph.elbow ? ` · día ${rehabDay()} de la recuperación` : ""}\n`;
     if (!list.length) return t + "No hay sesiones en este período.";
     const d0 = new Date(list[0].date), d1 = new Date(list[list.length - 1].date);
-    t += `Período: ${d0.getDate()}/${d0.getMonth() + 1} al ${d1.getDate()}/${d1.getMonth() + 1} · ${list.length} sesiones\nFormato: reps (o segundos) por serie, @RIR, kg de mochila\n`;
+    t += `Período: ${d0.getDate()}/${d0.getMonth() + 1} al ${d1.getDate()}/${d1.getMonth() + 1} · ${list.length} sesiones\nFormato: reps (o segundos) por serie, @RIR, kg de peso\n`;
     list.forEach(s => {
       t += `\n${fmtDate(s.date)} · ${s.phaseName ? s.phaseName + " · " : ""}${s.sessionName} · ${Math.round(s.dur / 60)} min${s.deload ? " · DESCARGA" : ""}${s.early ? " · INCOMPLETA" : ""}\n`;
       if (elbowLine(s)) t += `${elbowLine(s)}\n`;
@@ -854,13 +867,13 @@
       <div class="tiny muted">Ajustes</div><h1 class="mt8">Ajustes</h1>
       <div class="card mt16">
         <h3>Rutina</h3>
-        <p class="small muted" style="margin:4px 0 10px">${esc(P().name)}${S.program ? " · cargada desde Excel" : " · incluida en la app"} · ${P().phases.length} fases</p>
+        <p class="small muted" style="margin:4px 0 10px">${esc(P().name)}${S.program ? "" : " · ejemplo incluido en la app"} · ${P().phases.length} fases</p>
         <div class="switch"><div><b>Fase actual</b><div class="small muted">${esc(ph.name)} · desde ${fmtYmd(S.phase.start)}</div></div><button class="btn sm" id="chPhase">Cambiar</button></div>
         <div class="switch"><div><b>Día 1 de la recuperación</b><div class="small muted">Para contar los días de la lesión</div></div>
           <input type="date" id="rehab" value="${esc(S.phase.rehabStart || S.phase.start)}" max="${today()}"></div>
         <button class="btn primary mt12" id="import">Cargar rutina desde Excel</button>
         <input type="file" id="file" class="hidden">
-        ${S.program ? `<button class="btn mt8" id="builtin">Volver a la rutina incluida en la app</button>` : ""}
+        ${S.program ? `<button class="btn mt8" id="builtin">Usar la rutina de ejemplo incluida</button>` : ""}
         <p class="small muted mt8" style="margin-bottom:0">El archivo debe tener el formato de la plantilla (hojas Fases, Sesiones, Ejercicios y Calentamiento). Tu registro no se borra.</p>
       </div>
       <div class="card">
@@ -892,14 +905,14 @@
     fileIn.onchange = () => { const f = fileIn.files && fileIn.files[0]; if (f) importFile(f); fileIn.value = ""; };
     const bi = document.getElementById("builtin");
     if (bi) bi.onclick = () => {
-      if (!confirm("¿Volver a la rutina incluida en la app? Tu registro se mantiene.")) return;
+      if (!confirm("¿Usar la rutina de ejemplo sin implementos incluida en la app? Tu registro se mantiene.")) return;
       const code = phase().code; S.program = null;
       const idx = P().phases.findIndex(p => p.code === code);
       setPhase(idx >= 0 ? idx : 0, idx >= 0); renderSettings(); toast("Rutina incluida activada");
     };
     document.getElementById("backup").onclick = () => copyText(JSON.stringify({ app: "cal45", ...S, active: null }), "Respaldo copiado");
     document.getElementById("csv").onclick = () => {
-      let csv = "fecha,fase,sesion,ejercicio,serie,valor,rir,kg,codo_antes,codo_durante\n";
+      let csv = "fecha,fase,sesion,ejercicio,serie,valor,rir,kg,molestia_antes,molestia_durante\n";
       S.sessions.forEach(s => s.sets.forEach(x => csv += `${s.date.slice(0, 10)},${s.phase || ""},"${s.sessionName}","${x.name || x.ex}",${x.round},${x.val},${x.rir == null ? "" : x.rir},${x.kg || 0},${s.elbowPre == null ? "" : s.elbowPre},${s.elbowPost == null ? "" : s.elbowPost}\n`));
       copyText(csv, "CSV copiado");
     };
@@ -986,7 +999,7 @@
   function stopTick() { if (tickT) clearInterval(tickT); tickT = null; }
   function tickClock() {
     const el = document.getElementById("clock");
-    if (el && S.active) { const e = (Date.now() - S.active.start) / 1000; el.textContent = fmtTime(e); el.style.color = e > 45 * 60 ? "var(--warn)" : ""; }
+    if (el && S.active) { const e = (Date.now() - S.active.start) / 1000; el.textContent = fmtTime(e); el.style.color = e > (P().minutes || 45) * 60 ? "var(--warn)" : ""; }
   }
 
   // Botón atrás de Android
